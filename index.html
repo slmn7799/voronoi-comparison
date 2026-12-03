@@ -14,13 +14,13 @@
     <div class="wrap">
       <p class="kicker">Computational Geometry</p>
       <h1>Voronoi diagrams, two ways</h1>
-      <p class="lede">Fortune's sweep-line algorithm and a divide-and-conquer construction compute the same partition of the plane with very different strategies. Step through each one below, or click the canvas to add your own points.</p>
+      <p class="lede">Fortune's sweep-line algorithm and a divide-and-conquer construction compute the same partition of the plane with very different strategies. Step through each one below, or click the canvas to add your own points. <a href="#results">See the results</a>.</p>
       <nav class="tabs" role="tablist">
         <button role="tab" class="tab active" data-view="fortune">Sweep-line</button>
         <button role="tab" class="tab" data-view="dc">Divide &amp; conquer</button>
         <button role="tab" class="tab" data-view="compare">Side by side</button>
         <button role="tab" class="tab" data-view="tests">Correctness tests</button>
-        <button role="tab" class="tab" data-view="bench">Benchmark</button>
+        <button role="tab" class="tab" data-view="bench">Results</button>
       </nav>
     </div>
   </header>
@@ -100,10 +100,51 @@
 
     <!-- Benchmark -->
     <section class="view" id="view-bench">
-      <div class="tests-head">
+      <div class="findings" id="findings">
+        <p class="eyebrow">Findings</p>
+        <h2 class="headline" id="fHeadline">Which algorithm is faster?</h2>
+        <p class="lead-in" id="fLead"></p>
+        <div class="find-grid">
+          <article class="find">
+            <h3>The sweep-line wins at scale</h3>
+            <p class="find-stat" id="fWinStat"></p>
+            <p id="fWinText"></p>
+          </article>
+          <article class="find">
+            <h3>Same core work, different output cost</h3>
+            <p class="find-stat" id="fWhyStat"></p>
+            <div class="phase-bars" id="fWhyBars" aria-hidden="true"></div>
+            <p id="fWhyText"></p>
+          </article>
+          <article class="find">
+            <h3>The implementation changed the answer</h3>
+            <p class="find-stat" id="fImplStat"></p>
+            <p id="fImplText"></p>
+          </article>
+          <article class="find">
+            <h3>Both are correct</h3>
+            <p class="find-stat" id="fOkStat"></p>
+            <p id="fOkText"></p>
+          </article>
+        </div>
+        <div class="method">
+          <h3>How it was measured</h3>
+          <div class="method-grid">
+            <div class="dist-samples">
+              <figure><canvas class="dist-cv" data-kind="uniform" width="180" height="180" aria-label="Sample of uniform input"></canvas><figcaption>Uniform</figcaption><span>even spread</span></figure>
+              <figure><canvas class="dist-cv" data-kind="clustered" width="180" height="180" aria-label="Sample of clustered input"></canvas><figcaption>Clustered</figcaption><span>20 Gaussian clusters</span></figure>
+              <figure><canvas class="dist-cv" data-kind="grid" width="180" height="180" aria-label="Sample of near-grid input"></canvas><figcaption>Near-grid</figcaption><span>almost co-circular everywhere</span></figure>
+            </div>
+            <ul class="method-list" id="fMethod"></ul>
+          </div>
+        </div>
+        <p class="takeaway" id="fTakeaway"></p>
+      </div>
+
+      <div class="tests-head detail-head">
         <div>
-          <h2>Running-time benchmark</h2>
-          <p class="explain">Both algorithms timed on the same random point sets, from 1,000 to 200,000 sites, for three kinds of input. Both are O(n&nbsp;log&nbsp;n); the question is how their constant factors compare.</p>
+          <h2>Detailed results</h2>
+          <p class="explain">Pick an input type to see its numbers. Both algorithms are O(n&nbsp;log&nbsp;n); these charts show how their constant factors compare.</p>
         </div>
       </div>
       <div id="benchMeasured">
@@ -175,6 +216,7 @@
   <script src="js/verify.js"></script>
   <script src="js/app.js"></script>
   <script src="results/benchmark_data.js"></script>
+  <script src="results/initial/benchmark_data.js"></script>
   <script src="js/bench-view.js"></script>
 </body>
 </html>

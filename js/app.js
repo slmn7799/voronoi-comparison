@@ -518,8 +518,21 @@
 
   function stopAll() { stopFortune(); stopDC(); }
 
+  // Each tab has its own link (#sweep, #divide, #compare, #tests, #results).
+  const HASH = { fortune: 'sweep', dc: 'divide', compare: 'compare', tests: 'tests', bench: 'results' };
+  const VIEW_OF = {}; Object.keys(HASH).forEach((v) => { VIEW_OF[HASH[v]] = v; });
+  VIEW_OF.benchmark = 'bench';
+  function showFromHash() {
+    const v = VIEW_OF[(location.hash || '').slice(1)];
+    if (v && v !== view) { const b = document.querySelector('.tab[data-view="' + v + '"]'); if (b) b.click(); }
+  }
+  window.addEventListener('hashchange', showFromHash);
+
   document.querySelectorAll('.tab').forEach((b) => {
     b.onclick = () => {
+      if (HASH[b.dataset.view] && location.hash !== '#' + HASH[b.dataset.view]) {
+        try { history.replaceState(null, '', '#' + HASH[b.dataset.view]); } catch (e) { /* file:// may refuse */ }
+      }
       document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === b));
       view = b.dataset.view;
       document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
@@ -546,4 +559,5 @@
   $('btnClear').onclick = () => { rawPoints = []; stopAll(); recompute(false); };
 
   newRandom();
+  showFromHash();
 })();

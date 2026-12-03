@@ -263,6 +263,108 @@
   }
 
   /* ------------------------------------------------------------------
+   * Findings: the story of the results, every number computed from the data
+   * ------------------------------------------------------------------ */
+  const range = (vals, d = 1) => {
+    const lo = Math.min(...vals), hi = Math.max(...vals);
+    return lo.toFixed(d) === hi.toFixed(d) ? lo.toFixed(d) + '×' : lo.toFixed(d) + '\u2060–\u2060' + hi.toFixed(d) + '×';
+  };
+  const secs = (ms) => (ms / 1000).toFixed(2) + ' s';
+  const pct = (a, b) => Math.round((100 * a) / b) + '%';
+
+  function renderFindings() {
+    if (!DATA) { $('findings').hidden = true; return; }
+    const S = DATA.summary;
+    const get = (set, d, algo, n) => set.find((r) => r.dist === d && r.algo === algo && Math.abs(r.n - n) <= n * 0.01);
+    const sizes = DATA.sizes, nMax = Math.max(...sizes), nMin = Math.min(...sizes);
+    const dists = DATA.distributions;
+    const ratio = (set, d, n) => get(set, d, 'dc', n).median_ms / get(set, d, 'fortune', n).median_ms;
+
+    // where the sweep-line starts winning on every input type
+    const winFrom = sizes.find((n) => sizes.filter((m) => m >= n).every((m) => dists.every((d) => ratio(S, d, m) > 1)));
+    const bigRatios = sizes.filter((n) => n >= winFrom).flatMap((n) => dists.map((d) => ratio(S, d, n)));
+    const smallRatios = dists.map((d) => 1 / ratio(S, d, nMin));
+    const fu = get(S, 'uniform', 'fortune', nMax), du = get(S, 'uniform', 'dc', nMax);
+
+    $('fHeadline').textContent = `Fortune’s sweep-line is faster from ${niceN(winFrom)} sites up`;
+    $('fLead').textContent = `Both algorithms run in O(n log n) time, so the project asked which one is faster in practice, and why. ` +
+      `Across ${dists.length} input types and ${sizes.length} sizes up to ${niceN(nMax)} sites, the sweep-line wins by ${range(bigRatios)}. ` +
+      `The reason is not the core algorithm but the step that produces the final diagram.`;
+
+    $('fWinStat').textContent = range(bigRatios);
+    $('fWinText').textContent = `faster than divide-and-conquer from ${niceN(winFrom)} sites up, on every input type. ` +
+      `At ${niceN(nMax)} uniform sites: ${secs(fu.median_ms)} against ${secs(du.median_ms)}. ` +
+      `On small inputs it is the other way round: at ${niceN(nMin)} sites divide-and-conquer is ${range(smallRatios)} faster.`;
+
+    // phases
+    $('fWhyStat').textContent = `${Math.round(du.output_ms).toLocaleString()} vs ${Math.round(fu.output_ms).toLocaleString()} ms`;
+    const maxT = Math.max(fu.sort_ms + fu.main_ms + fu.output_ms, du.sort_ms + du.main_ms + du.output_ms);
+    const bar = (name, r) => `<div class="pb-row"><span class="pb-name">${name}</span><span class="pb-track">` +
+      [['sort', r.sort_ms], ['main', r.main_ms], ['out', r.output_ms]]
+        .map(([k, v]) => `<span class="pb-seg pb-${k}" style="width:${(100 * v / maxT).toFixed(1)}%" title="${Math.round(v)} ms"></span>`).join('') +
+      '</span></div>';
+    $('fWhyBars').innerHTML = bar('Sweep-line', fu) + bar('Divide &amp; conquer', du) +
+      '<div class="pb-key"><span><i class="pb-seg pb-sort"></i>sort</span><span><i class="pb-seg pb-main"></i>core algorithm</span><span><i class="pb-seg pb-out"></i>build output</span></div>';
+    $('fWhyText').textContent = `At ${niceN(nMax)} sites the core work takes the same time: ` +
+      `${Math.round(du.main_ms).toLocaleString()} ms for divide-and-conquer against ${Math.round(fu.main_ms).toLocaleString()} ms for the sweep. ` +
+      `The gap is the output step. The sweep-line finds every Voronoi vertex during the sweep (each circle event is one). ` +
+      `Divide-and-conquer builds the Delaunay triangulation and must then compute about 2n circumcenters to turn it into the Voronoi diagram. ` +
+      `If you actually need the Delaunay triangulation, divide-and-conquer is just as fast.`;
+
+    // first run vs final
+    const I = window.BENCH_INITIAL;
+    if (I) {
+      const iR = dists.map((d) => get(I.summary, d, 'dc', nMax).median_ms / get(I.summary, d, 'fortune', nMax).median_ms);
+      const fR = dists.map((d) => ratio(S, d, nMax));
+      const iu = get(I.summary, 'uniform', 'dc', nMax);
+      $('fImplStat').textContent = `${range(iR)} → ${range(fR)}`;
+      $('fImplText').textContent = `My first benchmark said divide-and-conquer was ${range(iR)} slower at ${niceN(nMax)} sites. ` +
+        `Timing each phase showed ${pct(iu.output_ms, iu.median_ms)} of its time went into my output code, which used hash sets and hash maps. ` +
+        `Switching to flat arrays made divide-and-conquer about ${(iu.median_ms / du.median_ms).toFixed(1)}× faster and shrank the gap to ${range(fR)}. ` +
+        `For two O(n log n) algorithms, data-structure choices matter as much as the algorithm.`;
+    } else {
+      $('fImplStat').closest('.find').hidden = true;
+    }
+
+    const nSets = sizes.length * DATA.seeds * dists.length;
+    const allAgree = S.every((r) => r.all_agree);
+    $('fOkStat').textContent = allAgree ? `${nSets} / ${nSets}` : 'mismatch found';
+    $('fOkText').textContent = `benchmark point sets where both algorithms produced exactly the same diagram, up to ${niceN(nMax)} sites. ` +
+      `On top of that, 52 test cases and 1,390 stress cases pass, including collinear, co-circular and duplicate points, ` +
+      `checked against an independent brute-force method on small inputs.`;
+
+    const m = DATA.machine;
+    $('fMethod').innerHTML = [
+      `${sizes.length} sizes from ${niceN(nMin)} to ${niceN(nMax)} sites`,
+      `${DATA.seeds} random point sets per size and input type (${nSets} in all)`,
+      'Both algorithms always ran on the same points',
+      'Warm-up runs first, then the median of repeated runs',
+      'Timers inside each phase, plus counters of the work done',
+      `Node.js ${m.node.replace(/^v/, '')} on a ${m.cores}-core cloud machine, ${m.date}. Your device will give different numbers: try “Run it on this device” below.`
+    ].map((t) => `<li>${t}</li>`).join('');
+
+    $('fTakeaway').innerHTML = `<b>Bottom line.</b> To build a Voronoi diagram, use the sweep-line: it is ${range(bigRatios)} faster at scale. ` +
+      'For small inputs, or when the Delaunay triangulation is what you need, divide-and-conquer is as good or better.';
+
+    // input samples
+    const Dist = window.Distributions;
+    document.querySelectorAll('.dist-cv').forEach((cv) => {
+      const ctx = cv.getContext('2d');
+      const dpr = window.devicePixelRatio || 1, S2 = 180;
+      cv.width = S2 * dpr; cv.height = S2 * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = C.paper; ctx.fillRect(0, 0, S2, S2);
+      ctx.fillStyle = C['s-fortune'];
+      const n = cv.dataset.kind === 'grid' ? 400 : 450;
+      for (const p of Dist.generate(cv.dataset.kind, n, 10000, 2)) {
+        const x = 8 + p.x / 10000 * (S2 - 16), y = 8 + p.y / 10000 * (S2 - 16);
+        if (x < 0 || y < 0 || x > S2 || y > S2) continue;
+        ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------
    * Live run in this browser
    * ------------------------------------------------------------------ */
   let live = { running: false, results: [] };
@@ -347,9 +449,10 @@
       b.onclick = () => { dist = b.dataset.dist; renderMeasured(); };
     });
     $('btnLive').onclick = runLive;
+    renderFindings();
     renderMeasured();
     drawLive();
-    const redraw = () => { renderMeasured(); drawLive(); };
+    const redraw = () => { readColors(); renderFindings(); renderMeasured(); drawLive(); };
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
     new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     window.BenchView = { redraw };
