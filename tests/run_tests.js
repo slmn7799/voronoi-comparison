@@ -2,6 +2,7 @@
 require('../js/geometry.js');
 require('../js/dc.js');
 require('../js/fortune.js');
+require('../bench/distributions.js');
 const Verify = require('../js/verify.js');
 
 const results = Verify.testSuite();

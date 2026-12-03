@@ -523,7 +523,8 @@
       document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === b));
       view = b.dataset.view;
       document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
-      $('toolbar').style.display = view === 'tests' ? 'none' : '';
+      $('toolbar').style.display = view === 'tests' || view === 'bench' ? 'none' : '';
+      if (view === 'bench' && window.BenchView) window.BenchView.redraw();
       stopAll();
       redrawAll();
     };

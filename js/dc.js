@@ -27,15 +27,28 @@
   /* ---------------- quad-edge data structure ---------------- */
 
   let quadCounter = 0;
+  // Operation counters for the benchmark (reset at the start of every build).
+  let nMade = 0, nDeleted = 0, nInCircle = 0;
+  // Every live primal edge of the current build, for a linear final pass. Deleted edges are
+  // swapped out at once (O(1)), so the list never keeps dead edges alive for the collector.
+  let allEdges = [];
+
+  // Every directed edge record has the same small, fixed set of fields, so the JavaScript
+  // engine gives them one compact shape. quad = the edge's number within the current build;
+  // half = 0 for the primal edge, 1 for its reverse, so 2*quad + half numbers every primal
+  // directed edge, which lets toVoronoi keep its scratch data in flat arrays.
+  function quadEntry(id, half) {
+    return { rot: null, onext: null, org: null, quad: id, half, idx: -1 };
+  }
 
   function makeEdge() {
-    const q = [{}, {}, {}, {}];
-    const id = quadCounter++;
-    for (let i = 0; i < 4; i++) {
-      q[i].rot = q[(i + 1) % 4];
-      q[i].quad = id;
-      q[i].org = null;
-    }
+    const id = nMade;
+    quadCounter++;
+    const q = [quadEntry(id, 0), quadEntry(id, -1), quadEntry(id, 1), quadEntry(id, -1)];
+    nMade++;
+    for (let i = 0; i < 4; i++) q[i].rot = q[(i + 1) % 4];
+    q[0].idx = allEdges.length;
+    allEdges.push(q[0]);
     q[0].onext = q[0];
     q[2].onext = q[2];
     q[1].onext = q[3];
@@ -66,6 +79,14 @@
   }
 
   function deleteEdge(e) {
+    nDeleted++;
+    const q0 = e.idx >= 0 ? e : sym(e);        // the record that sits in allEdges
+    const i = q0.idx;
+    if (i >= 0) {
+      const last = allEdges.pop();
+      if (last !== q0) { allEdges[i] = last; last.idx = i; }
+      q0.idx = -1;
+    }
     splice(e, oprev(e));
     splice(sym(e), oprev(sym(e)));
   }
@@ -78,6 +99,7 @@
 
   /** True if d lies strictly inside the circle through a, b, c (a, b, c counter-clockwise). */
   function inCircle(a, b, c, d) {
+    nInCircle++;
     const adx = a.x - d.x, ady = a.y - d.y;
     const bdx = b.x - d.x, bdy = b.y - d.y;
     const cdx = c.x - d.x, cdy = c.y - d.y;
@@ -92,15 +114,17 @@
 
   /* ---------------- reading the Voronoi diagram off the quad-edges ---------------- */
 
-  /** Collect every live directed edge reachable from e. */
+  const slot = (e) => 2 * e.quad + e.half;   // index of a primal directed edge
+
+  /** Collect every live directed edge reachable from e (used for merge snapshots). */
   function collectEdges(e) {
-    const seen = new Set();
     const out = [];
+    const seen = new Uint8Array(2 * nMade);
     const stack = [e];
     while (stack.length) {
       const x = stack.pop();
-      if (seen.has(x)) continue;
-      seen.add(x);
+      if (seen[slot(x)]) continue;
+      seen[slot(x)] = 1;
       out.push(x);
       stack.push(sym(x), x.onext);
     }
@@ -111,20 +135,34 @@
    * Turn the triangulation reachable from `start` into Voronoi output.
    * crossSet (optional) marks Delaunay pairs that were added by the latest merge.
    */
-  function toVoronoi(start, box, crossSet) {
-    const directed = collectEdges(start);
+  function toVoronoi(start, box, crossSet, wantDelaunay, wantPairs, all) {
+    if (wantPairs === undefined) wantPairs = true;
+    let nEdges = 0;
+    // For the final diagram every live edge is wanted, so a linear pass over the edges
+    // made is enough; for a merge snapshot only the part reachable from start is wanted.
+    let directed;
+    if (all) {
+      directed = [];
+      for (const e of all) directed.push(e, sym(e));
+    } else {
+      directed = collectEdges(start);
+    }
     const far = G.farDistance(box);
-    const face = new Map();           // directed edge -> circumcenter of its left triangle
     const vertices = [];
+    // face[slot(e)] = 1 + index into vertices of the circumcenter of the triangle left of e
+    // (0 = no triangle there); done[] marks undirected edges already emitted.
+    const face = new Int32Array(2 * nMade);
+    const done = new Uint8Array(nMade);
+    const faceOf = (e) => { const k = face[slot(e)]; return k ? vertices[k - 1] : null; };
 
     for (const e of directed) {
-      if (face.has(e)) continue;
+      if (face[slot(e)]) continue;
       const e2 = lnext(e), e3 = lnext(e2);
       if (lnext(e3) === e && ccw(e.org, dest(e), dest(e2))) {
         const c = G.circumcenter(e.org, dest(e), dest(e2));
         if (c) {
           vertices.push(c);
-          face.set(e, c); face.set(e2, c); face.set(e3, c);
+          face[slot(e)] = face[slot(e2)] = face[slot(e3)] = vertices.length;
         }
       }
     }
@@ -132,16 +170,15 @@
     const edges = [];
     const pairs = new Set();
     const delaunay = [];
-    const doneQuad = new Set();
 
     for (const e of directed) {
-      if (doneQuad.has(e.quad)) continue;
-      doneQuad.add(e.quad);
+      if (done[e.quad]) continue;               // undirected edge already handled via its twin
+      done[e.quad] = 1;
       const a = e.org, b = dest(e);
-      const key = G.pairKey(a.id, b.id);
-      delaunay.push([a, b]);
+      const key = (wantPairs || crossSet) ? G.pairKey(a.id, b.id) : '';
+      if (wantDelaunay) delaunay.push([a, b]);
 
-      const L = face.get(e), R = face.get(sym(e));
+      const L = faceOf(e), R = faceOf(sym(e));
       const dx = b.x - a.x, dy = b.y - a.y;
       const len = Math.hypot(dx, dy);
       const nx = dy / len, ny = -dx / len;      // unit normal pointing to the right of a→b
@@ -155,7 +192,8 @@
         q = { x: m.x + far * nx, y: m.y + far * ny };
       }
       if (G.dist2(p, q) < 1e-18) continue;      // zero-length (co-circular) edge
-      pairs.add(key);
+      nEdges++;
+      if (wantPairs) pairs.add(key);
       const clipped = G.clipSegment(p, q, box);
       if (clipped) {
         edges.push({
@@ -164,7 +202,7 @@
         });
       }
     }
-    return { vertices, edges, pairs, delaunay };
+    return { vertices, edges, pairs, delaunay, nEdges };
   }
 
   /* ---------------- the recursion ---------------- */
@@ -172,12 +210,18 @@
   function build(sites, opts) {
     opts = opts || {};
     const record = !!opts.record;
+    nMade = nDeleted = nInCircle = 0;
+    allEdges = [];
+    let maxDepth = 0;
+    const t0 = G.now();
     const pts = sites.slice().sort((p, q) => p.x - q.x || p.y - q.y);
+    const t1 = G.now();
     const box = opts.box || G.boundingBox(pts);
     const steps = [];
 
     function rec(lo, hi, depth) {
       const n = hi - lo;
+      if (depth > maxDepth) maxDepth = depth;
       let result;
       if (n === 2) {
         const a = makeEdge();
@@ -205,8 +249,8 @@
 
         let leftV, rightV;
         if (record) {
-          leftV = toVoronoi(ldo, box);
-          rightV = toVoronoi(rdi, box);
+          leftV = toVoronoi(ldo, box, null, true);
+          rightV = toVoronoi(rdi, box, null, true);
         }
 
         // Find the lower common tangent of the two halves.
@@ -259,13 +303,13 @@
             type: 'merge', depth, lo, mid, hi,
             splitX: (pts[mid - 1].x + pts[mid].x) / 2,
             left: leftV, right: rightV,
-            merged: toVoronoi(ldo, box, crossSet)
+            merged: toVoronoi(ldo, box, crossSet, true)
           });
         }
         return result;
       }
       if (record) {
-        steps.push({ type: 'base', depth, lo, mid: hi, hi, merged: toVoronoi(result[0], box) });
+        steps.push({ type: 'base', depth, lo, mid: hi, hi, merged: toVoronoi(result[0], box, null, true) });
       }
       return result;
     }
@@ -274,10 +318,22 @@
       return { sites: pts, vertices: [], edges: [], pairs: new Set(), delaunay: [], steps, order: pts };
     }
     const [le] = rec(0, pts.length, 0);
-    const v = toVoronoi(le, box);
+    const t2 = G.now();
+    const v = toVoronoi(le, box, null, record || !!opts.delaunay, opts.pairs !== false, allEdges);
+    allEdges = [];
+    const t3 = G.now();
+    const stats = {
+      edgesCreated: nMade,          // Delaunay edges ever created
+      edgesDeleted: nDeleted,       // ... and later deleted by a merge
+      edgesFinal: nMade - nDeleted,
+      voronoiEdges: v.nEdges,
+      inCircleTests: nInCircle,
+      recursionDepth: maxDepth,
+      ms: { sort: t1 - t0, main: t2 - t1, output: t3 - t2 }
+    };
     return {
       sites: sites, vertices: v.vertices, edges: v.edges, pairs: v.pairs,
-      delaunay: v.delaunay, steps, order: pts, box
+      delaunay: v.delaunay, steps, order: pts, box, stats
     };
   }
 

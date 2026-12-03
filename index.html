@@ -20,6 +20,7 @@
         <button role="tab" class="tab" data-view="dc">Divide &amp; conquer</button>
         <button role="tab" class="tab" data-view="compare">Side by side</button>
         <button role="tab" class="tab" data-view="tests">Correctness tests</button>
+        <button role="tab" class="tab" data-view="bench">Benchmark</button>
       </nav>
     </div>
   </header>
@@ -97,6 +98,58 @@
       <p class="note">Single-run timings on this point set, for a quick sanity check.</p>
     </section>
 
+    <!-- Benchmark -->
+    <section class="view" id="view-bench">
+      <div class="tests-head">
+        <div>
+          <h2>Running-time benchmark</h2>
+          <p class="explain">Both algorithms timed on the same random point sets, from 1,000 to 200,000 sites, for three kinds of input. Both are O(n&nbsp;log&nbsp;n); the question is how their constant factors compare.</p>
+        </div>
+      </div>
+      <div id="benchMeasured">
+        <div class="chips" id="distChips" role="group" aria-label="Input distribution">
+          <button class="chip" data-dist="uniform" aria-pressed="true">Uniform</button>
+          <button class="chip" data-dist="clustered" aria-pressed="false">Clustered</button>
+          <button class="chip" data-dist="grid" aria-pressed="false">Near-grid</button>
+        </div>
+        <div class="stats bench-tiles" id="benchTiles"></div>
+        <div class="chart-grid">
+          <figure class="chart-card">
+            <figcaption>Running time</figcaption>
+            <p class="chart-sub">Median time per input size. Both axes are logarithmic, so a straight line means power-law growth.</p>
+            <div class="chart-box"><canvas id="cvBenchTime" aria-label="Running time of both algorithms by input size"></canvas></div>
+          </figure>
+          <figure class="chart-card">
+            <figcaption>Time divided by n log n</figcaption>
+            <p class="chart-sub">A flat line means growth exactly like n log n. The vertical gap is the constant-factor difference.</p>
+            <div class="chart-box"><canvas id="cvBenchNorm" aria-label="Time per n log n by input size"></canvas></div>
+          </figure>
+        </div>
+        <div class="table-wrap"><table class="results" id="phaseTable"></table></div>
+        <p class="note" id="phaseNote"></p>
+        <div class="two-col">
+          <div class="table-wrap"><table class="results" id="opsTable"></table></div>
+          <div class="table-wrap"><table class="results" id="dataTable"></table></div>
+        </div>
+        <p class="note" id="benchMachine"></p>
+      </div>
+
+      <div class="live">
+        <h3>Run it on this device</h3>
+        <p class="explain">Times both algorithms in your browser. Larger sizes take a few seconds each; the page stays responsive between sizes.</p>
+        <div class="toolbar live-bar">
+          <label>Input <select id="liveDist"><option value="uniform">Uniform</option><option value="clustered">Clustered</option><option value="grid">Near-grid</option></select></label>
+          <label>Up to <select id="liveMax"><option value="20000">20,000 sites</option><option value="50000" selected>50,000 sites</option><option value="100000">100,000 sites</option><option value="200000">200,000 sites</option></select></label>
+          <button class="btn primary" id="btnLive">Run in my browser</button>
+          <span class="hint" id="liveStatus"></span>
+        </div>
+        <figure class="chart-card">
+          <div class="chart-box"><canvas id="cvBenchLive" aria-label="Running time measured in this browser"></canvas></div>
+        </figure>
+        <div class="table-wrap"><table class="results" id="liveTable" hidden></table></div>
+      </div>
+    </section>
+
     <!-- Tests -->
     <section class="view" id="view-tests">
       <div class="tests-head">
@@ -118,7 +171,10 @@
   <script src="js/geometry.js"></script>
   <script src="js/dc.js"></script>
   <script src="js/fortune.js"></script>
+  <script src="bench/distributions.js"></script>
   <script src="js/verify.js"></script>
   <script src="js/app.js"></script>
+  <script src="results/benchmark_data.js"></script>
+  <script src="js/bench-view.js"></script>
 </body>
 </html>

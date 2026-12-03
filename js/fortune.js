@@ -265,7 +265,12 @@
     opts = opts || {};
     const record = !!opts.record;
     const box = opts.box || G.boundingBox(sites);
+    // Operation counters for the benchmark.
+    const st = { siteEvents: 0, circleScheduled: 0, circleEvents: 0, falseAlarms: 0,
+      arcs: 0, maxArcs: 0, treeSteps: 0 };
+    const t0 = G.now();
     const queue = sites.slice().sort((p, q) => q.y - p.y || q.x - p.x); // pop() gives the next site
+    const t1 = G.now();
     const beach = new RBTree();
     const circles = new MinHeap(eventBefore);
     const edges = [];
@@ -340,6 +345,7 @@
       };
       arc.circleEvent = ev;
       circles.push(ev);
+      st.circleScheduled++;
     }
 
     function detachCircle(arc) {
@@ -352,6 +358,7 @@
     function detachArc(arc) {
       detachCircle(arc);
       beach.removeNode(arc);
+      st.arcs--;
     }
 
     /* ---- site event ---- */
@@ -360,6 +367,7 @@
       const x = site.x, d = site.y;
       let lArc, rArc, node = beach.root;
       while (node) {
+        st.treeSteps++;
         const dxl = leftBreakPoint(node, d) - x;
         if (dxl > EPS) {
           node = node.left;
@@ -379,6 +387,7 @@
 
       const newArc = { site, circleEvent: null, edge: null };
       beach.insertSuccessor(lArc, newArc);
+      st.arcs++;
 
       if (!lArc && !rArc) return;
 
@@ -387,6 +396,7 @@
         detachCircle(lArc);
         rArc = { site: lArc.site, circleEvent: null, edge: null };
         beach.insertSuccessor(newArc, rArc);
+        st.arcs++;
         newArc.edge = rArc.edge = createEdge(lArc.site, newArc.site);
         attachCircle(lArc);
         attachCircle(rArc);
@@ -483,21 +493,26 @@
 
     let site = queue.pop();
     for (;;) {
-      while (circles.size && !circles.peek().valid) circles.pop();
+      while (circles.size && !circles.peek().valid) { circles.pop(); st.falseAlarms++; }
+      if (st.arcs > st.maxArcs) st.maxArcs = st.arcs;
       const circle = circles.size ? circles.peek() : null;
       if (site && (!circle || eventBefore(site, circle))) {
         addArc(site);
+        st.siteEvents++;
         if (record) snapshot('site', site);
         site = queue.pop();
       } else if (circle) {
         circles.pop();
         const info = { x: circle.cx, y: circle.ycenter, r: circle.y - circle.ycenter };
         removeArc(circle.arc);
+        st.circleEvents++;
         if (record) snapshot('circle', { x: circle.x, y: circle.y }, info);
       } else {
         break;
       }
     }
+
+    const t2 = G.now();
 
     /* ---- finish: extend the edges still on the beach line to infinity ---- */
     // Move the directrix far below the box; every breakpoint left on the beach line
@@ -515,15 +530,24 @@
 
     const outEdges = [];
     const pairs = new Set();
+    const wantPairs = opts.pairs !== false;   // the neighbour-pair set is for testing; timed runs skip it
+    let nEdges = 0;
     for (const e of edges) {
       if (!e.va || !e.vb) continue;
       if (G.dist2(e.va, e.vb) < 1e-18) continue;
-      pairs.add(G.pairKey(e.lSite.id, e.rSite.id));
+      nEdges++;
+      if (wantPairs) pairs.add(G.pairKey(e.lSite.id, e.rSite.id));
       const c = G.clipSegment(e.va, e.vb, box);
       if (c) outEdges.push({ s1: e.lSite.id, s2: e.rSite.id, a: c[0], b: c[1] });
     }
 
-    return { sites, vertices, edges: outEdges, pairs, steps, box };
+    const t3 = G.now();
+    // False alarms still queued when the sweep ends never fire either.
+    for (const c of circles.a) if (!c.valid) st.falseAlarms++;
+    st.edgesCreated = edges.length;
+    st.voronoiEdges = nEdges;
+    st.ms = { sort: t1 - t0, main: t2 - t1, output: t3 - t2 };
+    return { sites, vertices, edges: outEdges, pairs, steps, box, stats: st };
   }
 
   const api = { build, RBTree, MinHeap };

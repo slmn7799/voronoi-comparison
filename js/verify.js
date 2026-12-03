@@ -154,6 +154,14 @@
       for (let i = 0; i < 25; i++) pts.push({ x: Math.floor(R() * 8) * 10, y: Math.floor(R() * 8) * 10 });
       add('integer lattice, degenerate (seed ' + s + ')', pts);
     }
+    // The benchmark's input distributions, so every timed input type is also checked.
+    const D = root.Distributions;
+    if (D) {
+      for (const kind of D.kinds) {
+        add(kind + ' n=36 (benchmark input)', D.generate(kind, 36, 10000, 3));
+        add(kind + ' n=400 (benchmark input)', D.generate(kind, 400, 10000, 4));
+      }
+    }
     return cases.map(([name, pts, opts]) => runCase(name, pts, opts));
   }
 

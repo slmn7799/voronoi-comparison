@@ -128,8 +128,12 @@
     return pts;
   }
 
+  /** High-resolution clock in both the browser and Node. */
+  const now = (typeof performance !== 'undefined' && performance.now)
+    ? () => performance.now() : () => Date.now();
+
   const api = {
-    EPS, point, prepareSites, orient, circumcenter, dist2, pairKey,
+    now, EPS, point, prepareSites, orient, circumcenter, dist2, pairKey,
     boundingBox, clipSegment, farDistance, rng, randomPoints
   };
 
