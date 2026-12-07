@@ -6,6 +6,8 @@ step and no dependencies.
 
 **Live demo:** https://slmn7799.github.io/voronoi-comparison/
 
+**Video presentation:** https://drive.google.com/file/d/1G9sJgnFxO4gHjvGCpVCL6fXSsgL3RzLd/view
+
 ## The algorithms
 
 ### Fortune's sweep-line (`js/fortune.js`)

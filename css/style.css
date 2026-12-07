@@ -255,3 +255,10 @@ figcaption { font: 600 16px var(--serif); margin-bottom: 8px; }
 .detail-head { margin-top: 36px; border-top: 1px solid var(--line); padding-top: 22px; }
 
 .lede a { color: var(--accent); font-weight: 500; }
+
+/* ---------- video presentation ---------- */
+.video-block { padding: 8px 0 28px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
+.video-block h2 { font: 600 22px/1.2 var(--serif); margin: 0 0 6px; }
+.video-frame { position: relative; width: 100%; max-width: 900px; aspect-ratio: 16 / 9; background: var(--ink); border-radius: 10px; overflow: hidden; }
+.video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video-block a { color: var(--accent); }
