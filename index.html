@@ -14,9 +14,11 @@
     <div class="wrap">
       <p class="kicker">Computational Geometry</p>
       <h1>Voronoi diagrams, two ways</h1>
+      <p class="byline">By Salman Shaikh</p>
       <p class="lede">Fortune's sweep-line algorithm and a divide-and-conquer construction compute the same partition of the plane with very different strategies. Step through each one below, or click the canvas to add your own points. <a href="#results">See the results</a> or <a href="https://drive.google.com/file/d/1G9sJgnFxO4gHjvGCpVCL6fXSsgL3RzLd/view" target="_blank" rel="noopener">watch the video presentation</a>.</p>
       <nav class="tabs" role="tablist">
-        <button role="tab" class="tab active" data-view="fortune">Sweep-line</button>
+        <button role="tab" class="tab active" data-view="about">About</button>
+        <button role="tab" class="tab" data-view="fortune">Sweep-line</button>
         <button role="tab" class="tab" data-view="dc">Divide &amp; conquer</button>
         <button role="tab" class="tab" data-view="compare">Side by side</button>
         <button role="tab" class="tab" data-view="tests">Correctness tests</button>
@@ -27,7 +29,7 @@
 
   <main class="wrap">
     <!-- shared point controls -->
-    <section class="toolbar" id="toolbar">
+    <section class="toolbar" id="toolbar" style="display:none">
       <label>Points <input type="number" id="nPoints" min="2" max="200" value="24"></label>
       <label>Seed <input type="number" id="seed" value="42"></label>
       <button id="btnRandom" class="btn">New random set</button>
@@ -36,7 +38,189 @@
     </section>
 
     <!-- Fortune -->
-    <section class="view active" id="view-fortune">
+    <!-- About -->
+    <section class="view active about" id="view-about">
+      <div class="about-grid">
+        <nav class="about-toc" aria-label="On this page">
+          <p class="eyebrow">On this page</p>
+          <a href="#a-team">Team</a>
+          <a href="#a-problem">The problem</a>
+          <a href="#a-background">Background</a>
+          <a href="#a-io">Inputs and outputs</a>
+          <a href="#a-needs">Why exact answers matter</a>
+          <a href="#a-related">Related work</a>
+          <a href="#a-algorithms">The algorithms</a>
+          <a href="#a-assumptions">Assumptions</a>
+          <a href="#a-choices">Implementation choices</a>
+          <a href="#a-complexity">Complexity and running time</a>
+          <a href="#a-results">Results</a>
+          <a href="#a-refs">References</a>
+        </nav>
+
+        <article class="about-body">
+          <section id="a-team">
+            <h2>Team</h2>
+            <p><b>Salman Shaikh</b> (solo project), Computational Geometry final project.</p>
+            <p class="links-row"><a href="https://drive.google.com/file/d/1G9sJgnFxO4gHjvGCpVCL6fXSsgL3RzLd/view" target="_blank" rel="noopener">Video presentation</a> · <a href="#results">Results</a> · <a href="https://github.com/slmn7799/voronoi-comparison" target="_blank" rel="noopener">Source code</a></p>
+          </section>
+
+          <section id="a-problem">
+            <h2>The problem</h2>
+            <p>Two classical algorithms build the Voronoi diagram of n points in O(n&nbsp;log&nbsp;n) time: <b>Fortune's sweep-line</b> and <b>divide-and-conquer</b>. Big-O says they are equally good, so it cannot tell you which one to use. This project answers the practical question: <b>which one is actually faster, and why?</b></p>
+            <p>The application implements both algorithms from scratch, checks that they always produce the same diagram, animates each one step by step, and measures their running time on inputs of 1,000 to 200,000 points.</p>
+          </section>
+
+          <section id="a-background">
+            <h2>Background</h2>
+            <p>Given a set of points in the plane, called <i>sites</i>, the <b>Voronoi diagram</b> splits the plane into one cell per site. The cell of a site holds every location that is closer to that site than to any other. Cell boundaries are pieces of perpendicular bisectors between two sites (<i>Voronoi edges</i>). The corners where three or more cells meet are <i>Voronoi vertices</i>: each is the center of a circle through three sites with no site inside it.</p>
+            <p>Connecting every pair of sites whose cells share an edge gives the <b>Delaunay triangulation</b>, the dual of the Voronoi diagram. For n sites the diagram has at most 2n&nbsp;−&nbsp;5 vertices and 3n&nbsp;−&nbsp;6 edges. Building it needs Ω(n&nbsp;log&nbsp;n) time in the worst case, because sorting can be reduced to it, so both algorithms here are optimal.</p>
+          </section>
+
+          <section id="a-io">
+            <h2>Inputs and outputs</h2>
+            <div class="io-grid">
+              <figure><canvas id="ioIn" aria-label="Example input: 25 random points"></canvas><figcaption><b>Input:</b> n points (x,&nbsp;y) in the plane</figcaption></figure>
+              <figure><canvas id="ioOut" aria-label="Example output: the Voronoi diagram of the same points"></canvas><figcaption><b>Output:</b> the Voronoi diagram</figcaption></figure>
+            </div>
+            <ul>
+              <li><b>Input:</b> a list of n points with floating-point coordinates. Duplicates are removed first.</li>
+              <li><b>Output</b> (the same format from both algorithms): the Voronoi vertices, and every Voronoi edge as a segment clipped to a bounding box, labeled with the two sites it separates. Divide-and-conquer can also return the Delaunay triangulation.</li>
+              <li><b>Benchmark inputs:</b> three point distributions (uniform, 20 Gaussian clusters, and a jittered grid where nearly every four neighbors are co-circular) at 8 sizes from 1,000 to 200,000 points.</li>
+            </ul>
+          </section>
+
+          <section id="a-needs">
+            <h2>Why exact answers matter</h2>
+            <p>A Voronoi diagram is unique: for a given set of points there is exactly one correct answer, and both algorithms must find it. An approximate diagram is not useful in practice. A nearest-site query that lands in the wrong cell returns the wrong hospital or cell tower. A missing edge breaks the mesh or road network built on top of it, and later steps can fail. So the project does not trade accuracy for speed: both algorithms compute the exact diagram, and the comparison is only about how fast they get there. That is also why correctness was tested before anything was timed (52 test cases and 1,390 stress cases, all passing, checked against an independent brute-force method).</p>
+            <p>Speed matters because real uses such as maps, meshes and simulations often have hundreds of thousands of points.</p>
+          </section>
+
+          <section id="a-related">
+            <h2>Related work</h2>
+            <table class="results ref-table">
+              <thead><tr><th>Year</th><th>Work</th><th>Contribution</th></tr></thead>
+              <tbody>
+                <tr><td>1975</td><td>Shamos &amp; Hoey</td><td>First O(n log n) Voronoi algorithm, by divide-and-conquer</td></tr>
+                <tr><td>1980</td><td>Lee &amp; Schachter</td><td>A simpler divide-and-conquer for the Delaunay triangulation</td></tr>
+                <tr><td>1985</td><td>Guibas &amp; Stolfi</td><td>The quad-edge data structure and merge step: the version implemented here</td></tr>
+                <tr><td>1987</td><td>Fortune</td><td>The sweep-line algorithm with a beach line of parabolas</td></tr>
+                <tr><td>1987</td><td>Dwyer</td><td>A faster divide-and-conquer that alternates vertical and horizontal cuts</td></tr>
+                <tr><td>1996</td><td>Shewchuk (Triangle)</td><td>Timed all three classic methods: divide-and-conquer fastest, sweep-line second</td></tr>
+                <tr><td>1997</td><td>Su &amp; Drysdale</td><td>Large experimental comparison with the same ranking</td></tr>
+              </tbody>
+            </table>
+            <p><b>How this project differs:</b> the earlier comparisons timed the <i>Delaunay triangulation</i>. This project times the full <i>Voronoi diagram</i>, measures each phase of each algorithm separately, and animates both step by step.</p>
+          </section>
+
+          <section id="a-algorithms">
+            <h2>The algorithms</h2>
+            <p class="legend-line"><span class="anim-key"></span> Highlighted lines are the steps shown in the animations (the <a href="#sweep">Sweep-line</a> and <a href="#divide">Divide &amp; conquer</a> tabs).</p>
+
+            <h3>Fortune's sweep-line</h3>
+<pre class="pseudo"><code>FORTUNE(P)
+  Q ← min-priority queue of site events, ordered by y
+  T ← empty beach line (red-black tree of arcs)
+<span class="anim">  while Q is not empty:
+    e ← Q.pop()                                 ▶ sweep line moves to e.y</span>
+    if e is a site event for point p:
+      α ← arc in T directly above p             (O(log n) tree search)
+<span class="anim">      split α and insert a new arc for p        ▶ beach line changes
+      start a new Voronoi edge between α.site and p</span>
+      cancel α's circle event, if any           (false alarm)
+<span class="anim">      add circle events for the new arc triples ▶ dashed circles</span>
+    else (circle event: arc α shrinks to a point):
+<span class="anim">      remove α from T
+      add a Voronoi vertex at the circle center ▶ green vertex</span>
+      finish the two edges that meet there; start one new edge
+      re-check circle events of α's neighbors
+  extend unfinished edges to the bounding box
+  return vertices and edges</code></pre>
+
+            <h3>Divide-and-conquer (Guibas–Stolfi)</h3>
+<pre class="pseudo"><code>DC(P)                                           (P sorted by x once)
+<span class="anim">  if |P| ≤ 3: build the triangulation directly  ▶ base case</span>
+<span class="anim">  split P at the median x into L and R          ▶ dashed split line
+  DL ← DC(L);  DR ← DC(R)                        ▶ blue and orange halves</span>
+  base ← lower common tangent of L and R
+<span class="anim">  repeat:                                       ▶ red dividing chain
+    find the best candidate edge in L and in R
+    delete candidates that fail the in-circle test
+    connect the better candidate → new cross edge
+  until no candidate remains</span>
+  return the merged Delaunay triangulation
+
+VORONOI(DT)
+  for each triangle: vertex ← its circumcenter
+  for each Delaunay edge: Voronoi edge ← segment between the
+      circumcenters of its two triangles (a ray on the hull)</code></pre>
+            <p>Each cross edge added during a merge is dual to exactly one segment of the Voronoi dividing chain, which is how the animation draws the red chain.</p>
+          </section>
+
+          <section id="a-assumptions">
+            <h2>Assumptions</h2>
+            <ul>
+              <li>Points are in the plane, with finite double-precision coordinates.</li>
+              <li><b>No general-position assumption.</b> Collinear points, four or more co-circular points, and several points with the same y-coordinate are all handled and tested. Duplicate points are removed first.</li>
+              <li>Geometric tests use floating point with a small tolerance (about 10⁻⁹), not exact arithmetic. This was correct on every test input, including the near-grid case, but adversarial inputs could need exact predicates.</li>
+              <li>Unbounded edges are clipped to a bounding box around the points, with a 10% margin.</li>
+            </ul>
+          </section>
+
+          <section id="a-choices">
+            <h2>Implementation choices</h2>
+            <ul>
+              <li><b>One language for everything.</b> Plain JavaScript with no libraries, so the same code runs the animations in the browser and the benchmark in Node.js, and both algorithms share the same input and output format.</li>
+              <li><b>Beach line as a red-black tree</b> threaded with previous/next links. Finding the arc above a new site is O(log n), and neighbors are O(1). Breakpoints are computed on the fly for the current sweep position instead of being stored.</li>
+              <li><b>Lazy deletion of circle events.</b> A false alarm is flagged invalid and skipped when it comes off the heap, instead of being searched for and removed. This keeps every heap operation O(log n).</li>
+              <li><b>Quad-edge structure for divide-and-conquer.</b> The merge is a simple "zipper" over cross edges, and the Voronoi diagram comes for free as the dual.</li>
+              <li><b>Flat arrays instead of hash maps</b> when converting the triangulation to the Voronoi diagram. The first version used hash sets and maps, and profiling showed they took 77% of divide-and-conquer's time. Switching made it about twice as fast.</li>
+              <li><b>Deleted edges are freed at once.</b> An early version kept every edge ever made in one list, which blocked garbage collection and slowed the main phase about 3×.</li>
+              <li><b>Recording is optional.</b> The animations need every intermediate step, but recording is turned off for timed runs so it does not affect the benchmark.</li>
+              <li><b>Seeded random points,</b> so every test and benchmark input can be reproduced exactly.</li>
+            </ul>
+          </section>
+
+          <section id="a-complexity">
+            <h2>Complexity and running time</h2>
+            <table class="results">
+              <thead><tr><th></th><th>Sweep-line</th><th>Divide-and-conquer</th></tr></thead>
+              <tbody>
+                <tr><td>Sorting</td><td>O(n log n): sites by y</td><td>O(n log n): sites by x</td></tr>
+                <tr><td>Main phase</td><td>n site events + at most 2n − 5 real circle events. Each event is O(log n) in the tree and heap. Each event schedules at most 2 circle events, so false alarms are O(n) too.</td><td>T(n) = 2T(n/2) + O(n): each merge adds and deletes O(n) edges, since the triangulation is planar.</td></tr>
+                <tr><td>Output</td><td>O(n): finish and clip the open edges</td><td>O(n): one circumcenter per triangle (≤ 2n − 5), one edge per Delaunay edge (≤ 3n − 6)</td></tr>
+                <tr><td><b>Total</b></td><td><b>O(n log n) time, O(n) space</b> (at most 2n − 1 arcs)</td><td><b>O(n log n) time, O(n) space</b></td></tr>
+              </tbody>
+            </table>
+            <p>Measured running time on uniform random input (median of 5 point sets per size):</p>
+            <div class="table-wrap"><table class="results" id="aboutTimes"></table></div>
+            <p class="note" id="aboutTimesNote"></p>
+          </section>
+
+          <section id="a-results">
+            <h2>Results</h2>
+            <p id="aboutResult"></p>
+            <p>The <a href="#results">Results tab</a> has the full findings, charts for all three input types, the time spent in each phase, operation counts, and a button to rerun the benchmark on your own device.</p>
+          </section>
+
+          <section id="a-refs">
+            <h2>References</h2>
+            <ol class="refs">
+              <li>de Berg, M., Cheong, O., van Kreveld, M., Overmars, M. (2008). <i>Computational Geometry: Algorithms and Applications</i>, 3rd ed. Springer.</li>
+              <li>Dwyer, R. A. (1987). A faster divide-and-conquer algorithm for constructing Delaunay triangulations. <i>Algorithmica</i> 2, 137–151.</li>
+              <li>Fortune, S. (1987). A sweepline algorithm for Voronoi diagrams. <i>Algorithmica</i> 2(1), 153–174.</li>
+              <li>Guibas, L., Stolfi, J. (1985). Primitives for the manipulation of general subdivisions and the computation of Voronoi diagrams. <i>ACM Transactions on Graphics</i> 4(2), 74–123.</li>
+              <li>Lee, D. T., Schachter, B. J. (1980). Two algorithms for constructing a Delaunay triangulation. <i>International Journal of Computer and Information Sciences</i> 9, 219–242.</li>
+              <li>Preparata, F. P., Shamos, M. I. (1985). <i>Computational Geometry: An Introduction</i>. Springer.</li>
+              <li>Shamos, M. I., Hoey, D. (1975). Closest-point problems. <i>Proc. 16th IEEE Symposium on Foundations of Computer Science</i>, 151–162.</li>
+              <li>Shewchuk, J. R. (1996). Triangle: Engineering a 2D quality mesh generator and Delaunay triangulator. <i>Applied Computational Geometry</i>, LNCS 1148.</li>
+              <li>Su, P., Drysdale, R. L. S. (1997). A comparison of sequential Delaunay triangulation algorithms. <i>Computational Geometry: Theory and Applications</i> 7, 361–385.</li>
+            </ol>
+          </section>
+        </article>
+      </div>
+    </section>
+
+    <section class="view" id="view-fortune">
       <div class="stage">
         <div class="canvas-box"><canvas id="cvFortune"></canvas></div>
         <aside class="panel">
@@ -225,5 +409,6 @@
   <script src="results/benchmark_data.js"></script>
   <script src="results/initial/benchmark_data.js"></script>
   <script src="js/bench-view.js"></script>
+  <script src="js/about.js"></script>
 </body>
 </html>

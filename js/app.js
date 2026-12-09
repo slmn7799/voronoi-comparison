@@ -98,7 +98,7 @@
   let F = null;        // Fortune result with recorded steps
   let D = null;        // D&C result with recorded steps
   let dFrames = [];
-  let view = 'fortune';
+  let view = 'about';
 
   const cF = setupCanvas($('cvFortune'));
   const cD = setupCanvas($('cvDC'));
@@ -519,7 +519,7 @@
   function stopAll() { stopFortune(); stopDC(); }
 
   // Each tab has its own link (#sweep, #divide, #compare, #tests, #results).
-  const HASH = { fortune: 'sweep', dc: 'divide', compare: 'compare', tests: 'tests', bench: 'results' };
+  const HASH = { about: 'about', fortune: 'sweep', dc: 'divide', compare: 'compare', tests: 'tests', bench: 'results' };
   const VIEW_OF = {}; Object.keys(HASH).forEach((v) => { VIEW_OF[HASH[v]] = v; });
   VIEW_OF.benchmark = 'bench';
   function showFromHash() {
@@ -536,7 +536,7 @@
       document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === b));
       view = b.dataset.view;
       document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
-      $('toolbar').style.display = view === 'tests' || view === 'bench' ? 'none' : '';
+      $('toolbar').style.display = view === 'tests' || view === 'bench' || view === 'about' ? 'none' : '';
       if (view === 'bench' && window.BenchView) window.BenchView.redraw();
       stopAll();
       redrawAll();
